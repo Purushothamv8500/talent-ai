@@ -1,72 +1,172 @@
-# 🔌 TalentAI — API Integration & Usage Directory
+# 🧠 TalentAI — AI-Powered Recruitment Platform
 
-This document provides a comprehensive list of all the internal, external, and library APIs utilized across the **TalentAI** project, including their target endpoints, integration locations, and purposes.
+An end-to-end recruitment platform that automates the hiring funnel — from AI résumé screening and auto-generated assessments to proctored online exams, AI-evaluated interviews, and recruiter analytics.
 
----
-
-## 📡 Third-Party & External APIs
-
-### 1. OpenAI APIs
-The application heavily utilizes OpenAI's services for resume parsing, mock interview evaluation, question bank generation, and speech-to-text transcription.
-
-| API Service | Endpoint | Model | Code Location | Purpose |
-| :--- | :--- | :--- | :--- | :--- |
-| **Chat Completions** | `https://api.openai.com/v1/chat/completions` | `gpt-3.5-turbo` | [screeningService.js](file:///c:/Users/rohit/Desktop/talent-ai/server/services/screeningService.js#L81-L132) | Performs ATS resume screening, matching candidate resumes against job description constraints and generating a score (0–100). |
-| **Chat Completions** | `https://api.openai.com/v1/chat/completions` | `gpt-3.5-turbo-1106` | [aiQuestionService.js](file:///c:/Users/rohit/Desktop/talent-ai/server/services/aiQuestionService.js#L69-L95) | Automatically generates structured technical, coding, and communication questions. |
-| **Chat Completions** | `https://api.openai.com/v1/chat/completions` | `gpt-4o-mini` | [interviewController.js](file:///c:/Users/rohit/Desktop/talent-ai/server/controllers/interviewController.js#L54-L90) | Evaluates interview transcripts and constructs a detailed scoring report (communication, tech, confidence). |
-| **Audio Transcription** | `https://api.openai.com/v1/audio/transcriptions` | `whisper-1` | [server/index.js](file:///c:/Users/rohit/Desktop/talent-ai/server/index.js#L119-L164) | Transcribes candidate audio recordings (`audio.webm`) into plain text to be graded by the LLM. |
+<p align="left">
+  <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white">
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-Express_5-339933?logo=node.js&logoColor=white">
+  <img alt="Prisma" src="https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-DB-4169E1?logo=postgresql&logoColor=white">
+  <img alt="OpenAI" src="https://img.shields.io/badge/OpenAI-GPT_%2F_Whisper-412991?logo=openai&logoColor=white">
+</p>
 
 ---
 
-### 2. Transactional Email APIs
-Used to deliver invitations, shortlist updates, credentials, and notification updates to candidates.
+## ✨ Overview
 
-| API Service / Library | Protocol / Endpoint | Configured Host | Code Location | Purpose |
-| :--- | :--- | :--- | :--- | :--- |
-| **Nodemailer SMTP** | SMTP Port `587` or `465` | `smtp.gmail.com` | [emailService.js](file:///c:/Users/rohit/Desktop/talent-ai/server/services/emailService.js#L5-L40) | Sends transactional html emails (shortlist status, assessment login links). Falls back to sandboxed Ethereal SMTP service if Gmail credentials are absent. |
-| **Resend API** | `https://api.resend.com/emails` | HTTP POST Rest Endpoint | [emailService.js](file:///c:/Users/rohit/Desktop/talent-ai/server/services/emailService.js#L90-L113) | Alternative mail provider invoked dynamically when `RESEND_API_KEY` is provided in `.env`. |
-| **Resend Webhooks** | `/api/emails/webhook` | HTTP POST Webhook | [server/index.js](file:///c:/Users/rohit/Desktop/talent-ai/server/index.js#L370-L421) | Listens for delivery events (`email.delivered`, `email.bounced`, `email.opened`) to update database logs. |
+TalentAI serves two audiences through dedicated portals:
 
----
+- **Recruiters** post jobs, screen résumés with AI, auto-generate question banks, manage candidate pipelines, schedule interviews, and review analytics.
+- **Candidates** apply to jobs, take proctored assessments (MCQ, coding, communication), attend AI mock interviews, and track their applications.
 
-### 3. Data Scraper & Ingestor APIs
-Used for pipeline populating and simulated recruitment parsing.
-
-| API Target | Scraping Library | Ingestion Point | Code Location | Purpose |
-| :--- | :--- | :--- | :--- | :--- |
-| **BCG Careers** | `node-fetch` + `cheerio` | `https://careers.bcg.com/...` | [bcgScraper.js](file:///c:/Users/rohit/Desktop/talent-ai/server/services/bcgScraper.js#L15-L46) | Crawls public Design Strategy job listings from BCG to map as mockup profiles inside the recruitment pipelines. |
+The platform wraps large language models around the entire hiring workflow so that repetitive, judgement-heavy steps — scoring résumés, writing questions, grading interviews — are handled automatically and consistently.
 
 ---
 
-## 🗄️ Database & Core Library APIs
+## 🚀 Key Features
 
-### 1. Prisma ORM (Database API)
-Interacts with the local PostgreSQL database engine using auto-generated typings.
-*   **API Client**: Prisma Client (`@prisma/client`)
-*   **Database Engine**: PostgreSQL
-*   **Code Location**: [server/db.js](file:///c:/Users/rohit/Desktop/talent-ai/server/db.js) and [prisma/schema.prisma](file:///c:/Users/rohit/Desktop/talent-ai/prisma/schema.prisma)
-*   **Compatability Layer**: Expresses custom wrapper endpoints like `get()`, `all()`, and `run()` mapped to Prisma raw queries (`$queryRaw` and `$executeRaw`) to support historic SQL commands.
+### For Recruiters
+- **AI Résumé Screening (ATS)** — ranks résumés against a job description and returns a 0–100 match score with reasoning.
+- **Auto-Generated Question Banks** — produces structured technical, coding, and communication questions on demand.
+- **Candidate Pipeline** — Kanban-style tracking of applicants across hiring stages.
+- **Interview Scheduling & Invitations** — automated email invites with secure assessment login links.
+- **Analytics Dashboard** — reports on funnel conversion, assessment results, and pipeline health.
 
-### 2. Node.js Libraries (Local APIs)
-*   **bcryptjs**: Used to securely hash and verify passwords using 12 salt rounds inside [authController.js](file:///c:/Users/rohit/Desktop/talent-ai/server/controllers/authController.js#L83).
-*   **jsonwebtoken (JWT)**: Used to generate short-lived Access tokens (15-min) and long-lived Refresh tokens (7-day) to guard private routes. Located in [auth.js middleware](file:///c:/Users/rohit/Desktop/talent-ai/server/middleware/auth.js).
-*   **pdf-parse**: Standard text extractor utility for reading candidate resume uploads. Located in [resumeController.js](file:///c:/Users/rohit/Desktop/talent-ai/server/controllers/resumeController.js).
-*   **multer**: Middleware API to receive multi-part form payloads (PDF resumes, audio files) and write them to disk. Configured in [server/index.js](file:///c:/Users/rohit/Desktop/talent-ai/server/index.js#L57-L67).
+### For Candidates
+- **Proctored Assessment Center** — MCQ, coding, and communication rounds with a camera-based proctor.
+- **In-Browser Code Editor** — Monaco-powered coding environment with syntax highlighting.
+- **AI Mock Interviews** — records audio responses, transcribes them, and returns scored feedback.
+- **Application Tracker** — real-time status of every application and assessment.
 
----
-
-## 🎨 Frontend Component & Rendering APIs
-
-### 1. Monaco Code Editor API
-*   **Package**: `@monaco-editor/react`
-*   **Code Location**: [CodingAssessment.jsx](file:///c:/Users/rohit/Desktop/talent-ai/src/components/CodingAssessment.jsx)
-*   **Purpose**: Renders the compiler layout inside the candidate exam portal, providing syntax highlights, theme control, and workspace actions.
-
-### 2. Lucide React Icon API
-*   **Package**: `lucide-react`
-*   **Purpose**: Provides modern SVG vector icons for UI state indicators (e.g., pipeline status tags, timer indicators, candidate profiles).
+### AI & Automation
+- **Résumé parsing** of uploaded PDFs via `pdf-parse`.
+- **Speech-to-text** grading of spoken interview answers via OpenAI Whisper.
+- **Interview evaluation** — LLM scores transcripts across communication, technical depth, and confidence.
+- **Transactional email** with SMTP/Resend, including delivery-event webhooks.
 
 ---
 
-> [!NOTE]
-> All OpenAI, SMTP, and Resend credentials must be configured securely inside the project's [.env](file:///c:/Users/rohit/Desktop/talent-ai/.env) file. Please do not commit API keys directly to repository branches.
+## 🛠️ Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, Vite 8, React Router 7, Monaco Editor, Lucide Icons |
+| **Backend** | Node.js, Express 5, Prisma ORM 7 |
+| **Database** | PostgreSQL |
+| **AI** | OpenAI Chat Completions (`gpt-3.5-turbo`, `gpt-4o-mini`), Whisper (`whisper-1`) |
+| **Auth & Security** | JWT (access + refresh tokens), bcryptjs, Helmet, CORS, rate limiting, cookie-parser |
+| **Email** | Nodemailer (SMTP), Resend API + webhooks |
+| **File & Scraping** | Multer (uploads), pdf-parse, Puppeteer + Cheerio |
+
+---
+
+## 🏗️ Architecture
+
+```
+┌─────────────────────┐        REST / JSON        ┌──────────────────────┐
+│   React Frontend    │  ───────────────────────► │   Express API        │
+│  (Vite dev server)  │ ◄───────────────────────  │  controllers/        │
+│                     │                           │  services/ (AI, mail)│
+│  Recruiter portal   │                           │  middleware/ (auth)  │
+│  Candidate portal   │                           └──────────┬───────────┘
+└─────────────────────┘                                      │ Prisma ORM
+                                                             ▼
+                              ┌──────────────┐        ┌──────────────┐
+                              │ OpenAI /     │        │ PostgreSQL   │
+                              │ Whisper /    │        │ database     │
+                              │ Email APIs   │        └──────────────┘
+                              └──────────────┘
+```
+
+---
+
+## ⚡ Getting Started
+
+### Prerequisites
+- Node.js 18+
+- PostgreSQL database
+- An OpenAI API key (for AI features)
+
+### 1. Clone & install
+```bash
+git clone https://github.com/Purushothamv8500/talent-ai.git
+cd talent-ai
+npm install
+npm install --prefix backend
+npm install --prefix frontend
+```
+
+### 2. Configure environment
+Copy the example file and fill in your own values:
+```bash
+cp .env.example backend/.env
+```
+Required variables:
+```env
+DATABASE_URL="postgresql://user:password@localhost:5432/talentai"
+DIRECT_URL="postgresql://user:password@localhost:5432/talentai"
+JWT_SECRET=your_jwt_secret_here
+JWT_REFRESH_SECRET=your_jwt_refresh_secret_here
+OPENAI_API_KEY=your_openai_key_here
+PORT=5000
+```
+
+### 3. Set up the database
+```bash
+npm run prisma:generate
+npm run prisma:migrate --prefix backend
+```
+
+### 4. Run the app
+```bash
+npm run dev
+```
+This starts the backend and frontend together (via `concurrently`). The frontend runs on Vite's dev server and the API on `http://localhost:5000`.
+
+---
+
+## 📜 Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Run backend + frontend concurrently |
+| `npm run build` | Build the frontend for production |
+| `npm run prisma:generate` | Generate the Prisma client |
+| `npm run prisma:studio` | Open Prisma Studio (DB browser) |
+| `npm test --prefix backend` | Run the backend test suite (Vitest) |
+
+---
+
+## 📁 Project Structure
+
+```
+talent-ai/
+├── frontend/              # React + Vite SPA
+│   └── src/
+│       ├── components/    # Recruiter & candidate UI (dashboards, assessments…)
+│       └── utils/         # API client
+├── backend/               # Express API
+│   ├── server/
+│   │   ├── controllers/   # Route handlers (auth, jobs, interviews, assessments…)
+│   │   ├── services/      # AI screening, question gen, email, scraping
+│   │   └── middleware/    # JWT auth, rate limiting
+│   ├── prisma/            # Schema & migrations
+│   └── tests/             # Vitest API tests
+└── package.json           # Workspace scripts
+```
+
+---
+
+## 🔒 Security
+
+- Passwords hashed with **bcrypt** (12 salt rounds).
+- **JWT** access tokens (short-lived) + refresh tokens (long-lived) protect private routes.
+- **Helmet**, **CORS**, and **express-rate-limit** harden the API.
+- All secrets live in `.env` (gitignored) — only `.env.example` is committed.
+
+---
+
+## 📝 Notes
+
+This is a portfolio project demonstrating a full-stack, AI-integrated application. API keys and database credentials must be supplied via your own `.env` file; none are included in the repository.

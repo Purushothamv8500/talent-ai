@@ -1,0 +1,620 @@
+// Prisma schema for TalentAI PostgreSQL migration
+// Generated to preserve compatibility with existing routes and raw query patterns.
+// Phase 1: Added Company model and companyId FK for multi-tenant SaaS support.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+enum UserRole {
+  candidate
+  recruiter
+}
+
+// ─── NEW: Company model for multi-tenant SaaS ────────────────────────────────
+model Company {
+  id          String   @id @default(uuid()) @map("id")
+  name        String   @map("name")
+  slug        String   @unique @map("slug")
+  description String?  @map("description")
+  website     String?  @map("website")
+  logo        String?  @map("logo")
+  industry    String?  @map("industry")
+  companySize String?  @map("company_size")
+  address     String?  @map("address")
+  email       String?  @map("email")
+  phone       String?  @map("phone")
+  brandColor  String?  @default("#10b981") @map("brand_color")
+  banner      String?  @map("banner")
+  socialLinks Json?    @map("social_links")
+  primaryColor String? @default("#10b981") @map("primary_color")
+  secondaryColor String? @default("#1f2937") @map("secondary_color")
+  status      String   @default("active") @map("status")
+  plan        String   @default("free") @map("plan")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users               User[]
+  jobs                Job[]              @relation("CompanyJobs")
+  assessments         Assessment[]       @relation("CompanyAssessments")
+  directoryCandidates DirectoryCandidate[] @relation("CompanyDirectoryCandidates")
+  interviewSchedules  InterviewSchedule[] @relation("CompanyInterviewSchedules")
+  emailLogs           EmailLog[]         @relation("CompanyEmailLogs")
+  jobApplications     JobApplication[]   @relation("CompanyJobApplications")
+  applications        Application[]      @relation("CompanyApplications")
+  teamInvitations     TeamInvitation[]   @relation("CompanyInvitations")
+  auditLogs           AuditLog[]         @relation("CompanyAuditLogs")
+
+  @@map("companies")
+}
+
+model User {
+  id                   String           @id @default(uuid()) @map("id")
+  email                String           @unique @map("email")
+  name                 String           @map("name")
+  passwordHash         String?          @map("password_hash")
+  role                 UserRole         @map("role")
+  emailVerified        Boolean          @default(false) @map("emailVerified")
+  status               String           @default("active") @map("status")
+  failedLoginAttempts  Int              @default(0) @map("failedLoginAttempts")
+  lockUntil            DateTime?        @map("lockUntil")
+  resetToken           String?          @map("resetToken")
+  resetTokenExpires    DateTime?        @map("resetTokenExpires")
+  assessmentLinkExpiry DateTime?        @map("assessment_link_expiry")
+  assessmentStatus     String?          @map("assessment_status")
+  assignedAssessmentId String?          @map("assigned_assessment_id")
+  pipelineStage        String?          @map("pipeline_stage")
+  assessmentType       String?          @map("assessment_type")
+  invitationStatus     String?          @map("invitation_status")
+  company              String?          @map("company")         // @deprecated — use companyId instead
+  companyId            String?          @map("company_id")      // FK to Company
+  companyRole          String?          @map("company_role")    // "owner", "admin", "recruiter"
+  jobTitle             String?          @map("jobTitle")
+  currentRole          String?          @map("currentRole")
+  experience           String?          @map("experience")
+  lastLogin            DateTime?        @map("last_login")
+  platformRole         String?          @map("platform_role")    // "platform_owner", "platform_admin"
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+  companyRef           Company?         @relation(fields: [companyId], references: [id])
+  jobs                 Job[]            @relation("RecruiterJobs")
+  applications         Application[]
+  resumes              Resume[]
+  interviewReports     InterviewReport[]
+  notifications        Notification[]
+  refreshTokens        RefreshToken[]
+  assessmentsCreated   Assessment[]     @relation("AssessmentCreator")
+  sentInvitations      TeamInvitation[] @relation("InviterUsers")
+  auditLogs            AuditLog[]       @relation("UserAuditLogs")
+
+  registeredCandidate         RegisteredCandidate?
+  shortlistedCandidate        ShortlistedCandidate?
+  notShortlistedCandidate     NotShortlistedCandidate?
+  technicalCandidate          TechnicalAssessmentCandidate?
+  codingCandidate             CodingRoundCandidate?
+  communicationCandidate      CommunicationRoundCandidate?
+
+  @@map("users")
+}
+
+model Job {
+  id             String            @id @default(uuid()) @map("id")
+  title          String            @map("title")
+  company        String            @map("company")       // @deprecated — use companyId instead
+  companyId      String?           @map("company_id")    // FK to Company
+  location       String            @map("location")
+  type           String            @map("type")
+  experience     String            @map("experience")
+  salary         String?           @map("salary")
+  department     String?           @map("department")
+  description    String            @map("description")
+  responsibilities Json?           @map("responsibilities")
+  skills         Json?             @map("skills")
+  status         String            @default("published") @map("status")
+  recruiterId    String            @map("recruiter_id")
+  recruiter      User              @relation("RecruiterJobs", fields: [recruiterId], references: [id])
+  companyRef     Company?          @relation("CompanyJobs", fields: [companyId], references: [id])
+  applications   Application[]
+  resumes        Resume[]
+  interviewReports InterviewReport[]
+  jobApplications JobApplication[]
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  @@map("jobs")
+}
+
+model JobApplication {
+  id             String   @id @default(uuid()) @map("id")
+  jobId          String   @map("job_id")
+  fullName       String   @map("full_name")
+  email          String   @map("email")
+  phone          String?  @map("phone")
+  linkedinUrl    String?  @map("linkedin_url")
+  resumeFilename String?  @map("resume_filename")
+  resumePath     String?  @map("resume_path")
+  resumeText     String?  @map("resume_text")
+  matchScore     Int?     @map("match_score")
+  aiSummary      String?  @map("ai_summary")
+  matchedSkills  Json?    @map("matched_skills")
+  missingSkills  Json?    @map("missing_skills")
+  status         String   @default("pending") @map("status")
+  candidateId    String?  @map("candidate_id")
+  appliedAt      DateTime @default(now()) @map("applied_at")
+  companyId      String?  @map("company_id")    // FK to Company
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  job            Job      @relation(fields: [jobId], references: [id])
+  companyRef     Company? @relation("CompanyJobApplications", fields: [companyId], references: [id])
+
+  @@map("job_applications")
+}
+
+model Application {
+  id          String   @id @default(uuid()) @map("id")
+  candidateId String   @map("candidate_id")
+  jobId       String   @map("job_id")
+  status      String   @default("pending") @map("status")
+  appliedAt   DateTime @default(now()) @map("applied_at")
+  candidate   User     @relation(fields: [candidateId], references: [id])
+  job         Job      @relation(fields: [jobId], references: [id])
+  companyId   String?  @map("company_id")    // FK to Company
+  companyRef  Company? @relation("CompanyApplications", fields: [companyId], references: [id])
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("applications")
+}
+
+model Resume {
+  id               String   @id @default(uuid()) @map("id")
+  candidateId      String   @map("candidate_id")
+  jobId            String?  @map("job_id")
+  filename         String   @map("filename")
+  fileSize         Int?     @map("file_size")
+  fileType         String?  @map("file_type")
+  extractedText    String?  @map("extracted_text")
+  parsedSkills     Json?    @map("parsed_skills")
+  atsScore         Int      @default(0) @map("ats_score")
+  missingKeywords  Json?    @map("missing_keywords")
+  recommendations  Json?    @map("recommendations")
+  eligibilityStatus String  @default("pending") @map("eligibility_status")
+  simulatedEmail   Json?    @map("simulated_email")
+  jobTitle         String?  @map("job_title")
+  company          String?  @map("company")
+  candidate        User     @relation(fields: [candidateId], references: [id])
+  job              Job?     @relation(fields: [jobId], references: [id])
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("resumes")
+}
+
+model InterviewReport {
+  id                   String   @id @default(uuid()) @map("id")
+  candidateId          String   @map("candidate_id")
+  jobId                String?  @map("job_id")
+  jobRole              String?  @map("job_role")
+  questions            Json     @map("questions")
+  answers              Json     @map("answers")
+  questionScores       Json?    @map("question_scores")
+  communicationScore   Int      @map("communication_score")
+  technicalScore       Int      @map("technical_score")
+  confidenceScore      Int      @map("confidence_score")
+  behaviorScore        Int      @map("behavioral_score")
+  overallScore         Int      @map("overall_score")
+  aiRecommendation     String   @map("ai_recommendation")
+  behavioralAssessment String?  @map("behavioral_assessment")
+  audioRecordings      Json?    @map("audio_recordings")
+  videoRecordings      Json?    @map("video_recordings")
+  mcqScore             Int?     @map("mcq_score")
+  mcqQuestions         Json?    @map("mcq_questions")
+  mcqAnswers           Json?    @map("mcq_answers")
+  fullReport           Json?    @map("full_report")
+  candidate            User     @relation(fields: [candidateId], references: [id])
+  job                  Job?     @relation(fields: [jobId], references: [id])
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("interviews")
+}
+
+model Notification {
+  id         String   @id @default(uuid()) @map("id")
+  userId     String   @map("user_id")
+  type       String   @map("type")
+  title      String   @map("title")
+  message    String   @map("message")
+  read       Boolean  @default(false) @map("read")
+  relatedId  String?  @map("related_id")
+  user       User     @relation(fields: [userId], references: [id])
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("notifications")
+}
+
+model RefreshToken {
+  id         String   @id @default(uuid()) @map("id")
+  token      String   @unique @map("token")
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id])
+  expiresAt  DateTime @map("expires_at")
+  revoked    Boolean  @default(false) @map("revoked")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("refresh_tokens")
+}
+
+model DirectoryCandidate {
+  id        String   @id @default(uuid()) @map("id")
+  name      String   @map("name")
+  email     String?  @map("email")
+  role      String?  @map("role")
+  source    Json?    @map("source")
+  companyId String?  @map("company_id")    // FK to Company
+  companyRef Company? @relation("CompanyDirectoryCandidates", fields: [companyId], references: [id])
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("directory_candidates")
+}
+
+model Assessment {
+  id               String   @id @default(uuid()) @map("id")
+  title            String   @map("title")
+  jobId            String?  @map("job_id")
+  createdBy        String?  @map("created_by")
+  companyId        String?  @map("company_id")    // FK to Company
+  durationMinutes  Int?     @map("duration_minutes")
+  mcqCount         Int?     @map("mcq_count")
+  codingDifficulty String?  @map("coding_difficulty")
+  codingCount      Int?     @map("coding_count")
+  techPassPct      Int?     @map("tech_pass_pct")
+  codingPassPct    Int?     @map("coding_pass_pct")
+  overallPassPct   Int?     @map("overall_pass_pct")
+  status           String?  @map("status")
+  mcqQuestions     Json?    @map("mcq_questions")
+  codingQuestions  Json?    @map("coding_questions")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  creator          User?    @relation("AssessmentCreator", fields: [createdBy], references: [id])
+  companyRef       Company? @relation("CompanyAssessments", fields: [companyId], references: [id])
+
+  @@map("assessments")
+}
+
+model TechnicalResult {
+  id           String   @id @default(uuid()) @map("id")
+  assessmentId String   @map("assessment_id")
+  candidateId  String   @map("candidate_id")
+  jobId        String?  @map("job_id")
+  mcqAnswers   Json?    @map("mcq_answers")
+  mcqScore     Int?     @map("mcq_score")
+  startedAt    DateTime?@map("started_at")
+  completedAt  DateTime?@map("completed_at")
+  status       String?  @map("status")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("technical_results")
+}
+
+model CodingResult {
+  id              String   @id @default(uuid()) @map("id")
+  assessmentId    String   @map("assessment_id")
+  candidateId     String   @map("candidate_id")
+  questionIndex   Int?     @map("question_index")
+  language        String?  @map("language")
+  code            String?  @map("code")
+  testCasesPassed Int?     @map("test_cases_passed")
+  totalTestCases  Int?     @map("total_test_cases")
+  correctnessScore Int?    @map("correctness_score")
+  executionTime   String?  @map("execution_time")
+  memoryUsage     String?  @map("memory_usage")
+  codeQualityScore Int?    @map("code_quality_score")
+  submittedAt     DateTime?@map("submitted_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("coding_results")
+}
+
+model CommunicationResult {
+  id                 String   @id @default(uuid()) @map("id")
+  candidateId        String   @map("candidate_id")
+  jobId              String?  @map("job_id")
+  communicationScore Int?     @map("communication_score")
+  confidenceScore    Int?     @map("confidence_score")
+  fluencyScore       Int?     @map("fluency_score")
+  grammarScore       Int?     @map("grammar_score")
+  professionalismScore Int?   @map("professionalism_score")
+  behavioralScore    Int?     @map("behavioral_score")
+  aiSummary          String?  @map("ai_summary")
+  questions          Json?    @map("questions")
+  answers            Json?    @map("answers")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("communication_results")
+}
+
+model InterviewSchedule {
+  id            String   @id @default(uuid()) @map("id")
+  candidateId   String   @map("candidate_id")
+  jobId         String?  @map("job_id")
+  companyId     String?  @map("company_id")    // FK to Company
+  interviewerName String? @map("interviewer_name")
+  date          DateTime?@map("date")
+  time          String?  @map("time")
+  duration      Int?     @map("duration")
+  platform      String?  @map("platform")
+  meetingLink   String?  @map("meeting_link")
+  notes         String?  @map("notes")
+  status        String?  @map("status")
+  companyRef    Company? @relation("CompanyInterviewSchedules", fields: [companyId], references: [id])
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("interview_schedules")
+}
+
+model EmailLog {
+  id                String   @id @default(uuid()) @map("id")
+  recipientEmail    String?  @map("recipient_email")
+  subject           String?  @map("subject")
+  body              String?  @map("body")
+  status            String?  @map("status")
+  companyId         String?  @map("company_id")    // FK to Company
+  retryCount        Int?     @map("retry_count")
+  nextRetryAt       DateTime?@map("next_retry_at")
+  deliveredAt       DateTime?@map("delivered_at")
+  providerMessageId String?  @map("provider_message_id")
+  previewUrl        String?  @map("preview_url")
+  errorMessage      String?  @map("error_message")
+  companyRef        Company? @relation("CompanyEmailLogs", fields: [companyId], references: [id])
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("email_logs")
+}
+
+model QuestionCategory {
+  id          String   @id @default(uuid()) @map("id")
+  name        String?  @map("name")
+  description String?  @map("description")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("question_categories")
+}
+
+model CommunicationQuestion {
+  id         String   @id @default(uuid()) @map("id")
+  question   String?  @map("question")
+  category   String?  @map("category")
+  difficulty String?  @map("difficulty")
+  metadata   Json?    @map("metadata")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("communication_questions")
+}
+
+model TechnicalQuestion {
+  id         String   @id @default(uuid()) @map("id")
+  question   String?  @map("question")
+  category   String?  @map("category")
+  difficulty String?  @map("difficulty")
+  metadata   Json?    @map("metadata")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("technical_questions")
+}
+
+model CodingQuestion {
+  id         String   @id @default(uuid()) @map("id")
+  question   String?  @map("question")
+  category   String?  @map("category")
+  difficulty String?  @map("difficulty")
+  metadata   Json?    @map("metadata")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("coding_questions")
+}
+
+model CodingTestCase {
+  id          String   @id @default(uuid()) @map("id")
+  questionId  String?  @map("question_id")
+  input       String?  @map("input")
+  output      String?  @map("output")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("coding_test_cases")
+}
+
+model AssessmentQuestionMapping {
+  id           String   @id @default(uuid()) @map("id")
+  assessmentId String?  @map("assessment_id")
+  questionId   String?  @map("question_id")
+  questionType String?  @map("question_type")
+  mapping      Json?    @map("mapping")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("assessment_question_mappings")
+}
+
+model CandidateAssignedQuestion {
+  id           String   @id @default(uuid()) @map("id")
+  candidateId  String?  @map("candidate_id")
+  questionId   String?  @map("question_id")
+  questionType String?  @map("question_type")
+  status       String?  @map("status")
+  assignedAt   DateTime?@map("assigned_at")
+  metadata     Json?    @map("metadata")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("candidate_assigned_questions")
+}
+
+model AssessmentAttempt {
+  id                   String   @id @default(uuid()) @map("id")
+  candidateId          String   @map("candidate_id")
+  assessmentId         String   @map("assessment_id")
+  status               String?  @map("status")
+  startedAt            DateTime?@map("started_at")
+  mcqStartedAt         DateTime?@map("mcq_started_at")
+  codingStartedAt      DateTime?@map("coding_started_at")
+  communicationStartedAt DateTime? @map("communication_started_at")
+  warningsCount        Int?     @map("warnings_count")
+  completedAt          DateTime?@map("completed_at")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("assessment_attempts")
+}
+
+model TeamInvitation {
+  id         String    @id @default(uuid()) @map("id")
+  companyId  String    @map("company_id")
+  email      String    @map("email")
+  role       String    @map("role") // "admin" | "recruiter"
+  token      String    @unique @map("token")
+  invitedBy  String    @map("invited_by")
+  status     String    @default("pending") @map("status") // "pending" | "accepted" | "expired" | "cancelled"
+  expiresAt  DateTime  @map("expires_at")
+  acceptedAt DateTime? @map("accepted_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  companyRef Company   @relation("CompanyInvitations", fields: [companyId], references: [id])
+  inviterRef User      @relation("InviterUsers", fields: [invitedBy], references: [id])
+
+  @@map("team_invitations")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @map("id")
+  userId    String   @map("user_id")
+  action    String   @map("action")
+  details   String?  @map("details")
+  companyId String?  @map("company_id")
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  userRef    User    @relation("UserAuditLogs", fields: [userId], references: [id])
+  companyRef Company? @relation("CompanyAuditLogs", fields: [companyId], references: [id])
+
+  @@map("audit_logs")
+}
+
+model PlatformSettings {
+  id              String   @id @default("default") @map("id")
+  general         Json     @map("general")
+  smtp            Json     @map("smtp")
+  aiConfig        Json     @map("ai_configuration")
+  storageConfig   Json     @map("storage_configuration")
+  security        Json     @map("security_settings")
+  branding        Json     @map("platform_branding")
+  maintenanceMode Boolean  @default(false) @map("maintenance_mode")
+  featureFlags    Json     @map("feature_flags")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
+
+model RegisteredCandidate {
+  id          String   @id @default(uuid()) @map("id")
+  candidateId String   @unique @map("candidate_id")
+  name        String   @map("name")
+  email       String   @map("email")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  candidate   User     @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  @@map("registered_candidates")
+}
+
+model ShortlistedCandidate {
+  id          String   @id @default(uuid()) @map("id")
+  candidateId String   @unique @map("candidate_id")
+  name        String   @map("name")
+  email       String   @map("email")
+  score       Int      @map("score")
+  status      String?  @map("status")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  candidate   User     @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  @@map("shortlisted_candidates")
+}
+
+model NotShortlistedCandidate {
+  id          String   @id @default(uuid()) @map("id")
+  candidateId String   @unique @map("candidate_id")
+  name        String   @map("name")
+  email       String   @map("email")
+  score       Int      @map("score")
+  status      String?  @map("status")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  candidate   User     @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  @@map("not_shortlisted_candidates")
+}
+
+model TechnicalAssessmentCandidate {
+  id           String   @id @default(uuid()) @map("id")
+  candidateId  String   @unique @map("candidate_id")
+  name         String   @map("name")
+  email        String   @map("email")
+  assessmentId String?  @map("assessment_id")
+  status       String?  @map("status")
+  score        Int?     @map("score")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  candidate    User     @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  @@map("technical_assessment_candidates")
+}
+
+model CodingRoundCandidate {
+  id           String   @id @default(uuid()) @map("id")
+  candidateId  String   @unique @map("candidate_id")
+  name         String   @map("name")
+  email        String   @map("email")
+  assessmentId String?  @map("assessment_id")
+  status       String?  @map("status")
+  score        Int?     @map("score")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  candidate    User     @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  @@map("coding_round_candidates")
+}
+
+model CommunicationRoundCandidate {
+  id          String   @id @default(uuid()) @map("id")
+  candidateId String   @unique @map("candidate_id")
+  name        String   @map("name")
+  email       String   @map("email")
+  status      String?  @map("status")
+  score       Int?     @map("score")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  candidate   User     @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  @@map("communication_round_candidates")
+}
+
